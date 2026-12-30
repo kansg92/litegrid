@@ -1,0 +1,61 @@
+﻿<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LiteGrid — JavaScript 데이터 그리드 데모</title>
+<link rel="stylesheet" href="./style.css">
+<link rel="stylesheet" href="./site.css">
+</head>
+<body>
+<header><div class="wrap bar">
+<a class="logo" href="#top"><svg viewBox="0 0 36 36" fill="#107c41" aria-hidden="true"><path d="M2 10 18 2l16 8-16 8zM2 14l16 8 16-8v6l-16 8-16-8z"/><path d="M2 24l16 8 16-8v4l-16 8-16-8z" opacity=".55"/></svg>LiteGrid</a>
+<nav><a href="#demo">라이브 데모</a><a href="#guide">시작하기</a><a href="./playground.html">플레이그라운드</a></nav>
+<a class="npm" href="https://www.npmjs.com/package/litegrid-core" target="_blank" rel="noopener"><svg width="44" height="18" viewBox="0 0 18 7" fill="currentColor" aria-label="npm"><path fill-rule="evenodd" d="M0 0h18v6H9v1H5V6H0zM1 1v4h2V2h1v3h1V1zM6 1v5h2V5h2V1zM8 2h1v2H8zM11 1v4h2V2h1v3h1V2h1v3h1V1z"/></svg><i data-icon="external"></i></a>
+</div></header>
+<main id="top">
+<section class="hero"><div class="wrap stage">
+<div class="pitch"><span class="release"><b></b> LiteGrid Preview</span>
+<h1>가볍고 빠른<br><em>JavaScript</em> 데이터 그리드</h1>
+<p>데이터 그리드와 엑셀 스타일 스프레드시트를 한 곳에서.<br> 건설 내역과 상품 데이터로 최대 10만 행까지 직접 테스트하세요.</p>
+<div class="actions"><a class="primary" href="#demo">데모 실행 <i data-icon="down"></i></a>
+<button id="install" aria-label="npm 설치 명령어 복사"><span>$</span> npm i litegrid-core <i data-icon="copy"></i></button></div></div>
+<svg id="art" viewBox="0 0 550 350" aria-hidden="true"></svg>
+</div></section>
+<section class="wrap content" id="demo">
+<div class="title"><h2>라이브 데모</h2><div class="switch" id="products"><button id="gridMode" aria-pressed="true"><i data-icon="grid"></i>그리드</button><button id="sheetMode" aria-pressed="false"><i data-icon="layers"></i>스프레드</button></div></div>
+<div class="workspace">
+<aside><h3>기능</h3><div class="tabs" id="tabs" aria-label="기능별 예제"></div>
+<h3>이벤트</h3><div class="tabs" id="events" aria-label="이벤트 예제"></div></aside>
+<div class="example">
+<div class="title exampleHead"><strong id="exampleTitle"></strong>
+<select id="dataset" aria-label="예제 데이터"><option value="construction">건설 공사 내역</option><option value="products">상품 재고</option></select>
+<div class="switch"><button id="preview" aria-pressed="true"><i data-icon="grid"></i>미리보기</button><button id="source" aria-pressed="false"><i data-icon="code"></i>코드 보기</button></div></div>
+<div class="box" id="panel">
+<div class="tools"><div id="specific"></div><div class="right">
+<button id="theme" aria-expanded="false"><i data-icon="palette"></i>테마</button>
+<button id="reset" title="예제 초기화" aria-label="예제 초기화"><i data-icon="reset"></i></button>
+<button id="excel"><i data-icon="download"></i>Excel</button>
+<button id="expand" title="확대 보기" aria-label="확대 보기"><i data-icon="expand"></i></button></div>
+<div id="editor" hidden><strong>테마 설정</strong><label>헤더 배경<input type="color" id="headColor" value="#e9edeb"></label><label>선택 색상<input type="color" id="accent" value="#107c41"></label><label>행 높이<input id="height" type="range" min="28" max="60" value="32"></label><button id="themeReset">기본값</button><button id="copyCSS">CSS 복사</button></div>
+</div>
+<form id="bindings" hidden>
+<div class="bindingBar"><strong>단축키 설정</strong><label><input type="checkbox" id="keysOn" checked> 전체 사용</label>
+<button type="button" id="keyReset">기본값 복원</button><button type="submit">적용</button></div>
+<p>입력란에서 Ctrl, Alt 또는 Meta를 포함한 조합을 바로 눌러 지정할 수 있습니다. 직접 입력한 값은 Enter를 누르거나 입력란을 벗어나면 적용됩니다. 빈칸은 단축키를 끕니다. 행 선택은 셀 편집을 마친 뒤 사용하세요.</p>
+<div id="keyList"></div><output id="keyResult" aria-live="polite"></output>
+</form>
+<div class="scroll" id="sheet"><table class="litegrid" aria-label="상품 관리 예제"></table></div>
+<div class="foot"><span id="count"></span><span id="hint"></span></div>
+<div id="log" hidden><b>이벤트 기록</b><ol aria-live="polite"></ol></div>
+</div>
+<div class="code" id="code" hidden><button id="copyJS"><i data-icon="copy"></i>복사</button><pre></pre></div>
+</div></div>
+</section>
+<section class="wrap guide" id="guide"><h2>시작하기</h2><p>npm으로 설치한 뒤 테이블에 데이터를 연결하세요.</p>
+<div class="code"><button id="copyStart">복사</button><pre id="start"></pre></div></section>
+</main>
+<footer class="wrap">LiteGrid &nbsp; · &nbsp; MIT License &nbsp; · &nbsp; kansg92</footer>
+<output id="toast" hidden></output>
+<script type="module" src="./site.js"></script>
+</body></html>

@@ -1,0 +1,270 @@
+/* LiteGrid defaults. Override --lg-* on :root, a wrapper, or the table. */
+table.litegrid {
+  border-collapse: separate;
+  border-spacing: 0;
+  table-layout: fixed;
+  background: var(--lg-bg, white);
+  color: var(--lg-color, inherit);
+  font: inherit;
+}
+.litegrid :where(thead) {
+  position: sticky;
+  top: 0;
+  z-index: 6;
+  background: var(--lg-header-bg, #f8fafc);
+}
+.litegrid :where(td, th) {
+  box-sizing: border-box;
+  padding: 0;
+  text-align: left;
+  border-right: 1px solid var(--lg-border, #d6dfda);
+  border-bottom: 1px solid var(--lg-border, #d6dfda);
+  white-space: nowrap;
+}
+.litegrid :where(td[data-frozen]) { background-color: var(--lg-bg, white) }
+.litegrid :where(th) {
+  background: var(--lg-header-bg, #f8fafc);
+  color: var(--lg-header-color, inherit);
+  font-weight: 600;
+  vertical-align: middle;
+}
+.litegrid :where([data-row-number], [data-column-letters] th) {
+  background: var(--lg-index-bg, #f0f4f1);
+  color: var(--lg-index-color, #435a50);
+  text-align: center;
+}
+.litegrid :where([data-row-number]) { width: 3.5rem }
+.litegrid input[data-row] {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  padding: var(--lg-cell-padding, 1px 8px);
+  border: 0;
+  border-radius: 0;
+  outline: none;
+  box-shadow: none;
+  font: inherit;
+  line-height: 1.4;
+  background: transparent;
+  color: inherit;
+  text-overflow: ellipsis;
+}
+.litegrid :where(input[data-row]:not([data-editing])) { caret-color: transparent; cursor: default }
+.litegrid :where(input[data-row]:not([data-editing]))::selection { background: transparent; color: inherit }
+.litegrid input[data-row][data-editing] {
+  background: var(--lg-edit-bg, white);
+  color: var(--lg-edit-color, #162d42);
+  text-overflow: clip;
+}
+.litegrid :where([data-resize-handle]:hover, [data-resize-handle]:active) {
+  background: var(--lg-resize-bg, #15734d66);
+}
+
+/* Group headers and summaries. Leave user-provided group controls alone. */
+.litegrid :where(tr[data-group] > td, tr[data-total] > *) {
+  cursor: default;
+  user-select: none;
+  font-weight: 650;
+}
+.litegrid :where(tr[data-group] > td) {
+  background-color: var(--lg-group-bg, #e2eee9);
+  color: var(--lg-group-color, #174d39);
+}
+.litegrid :where(tr[data-group] > td > button) {
+  padding: 3px 8px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+}
+.litegrid :where(tr[data-group] > td > button:hover) { background: var(--lg-group-hover-bg, #cee4d9) }
+.litegrid :where([data-rename-group], [data-delete-group]) { margin-left: 10px; font-size: 13px }
+.litegrid :where([data-delete-group]) { color: var(--lg-danger, #a12d26) }
+.litegrid :where([data-delete-group]:hover) { background: var(--lg-danger-bg, #fce0da) }
+.litegrid :where(tr[data-group] td > span[title]) { cursor: text }
+.litegrid :where(tr[data-group] td > span:not([data-group-extra]) span) { margin-left: 12px; font-weight: 500 }
+.litegrid :where([data-group-editor]) {
+  background: var(--lg-edit-bg, white);
+  color: var(--lg-edit-color, #162d26);
+  border: 1px solid var(--lg-accent, #245740);
+  border-radius: 4px;
+  padding: 2px 6px;
+  font: inherit;
+  user-select: text;
+}
+.litegrid :where(tr[data-total] > *) {
+  padding: var(--lg-total-padding, 0 8px);
+  background-color: var(--lg-subtotal-bg, #eef5f1);
+  color: var(--lg-subtotal-color, #174d39);
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.litegrid :where(tr[data-total] td:not(:first-child)) { text-align: right; font-variant-numeric: tabular-nums }
+.litegrid :where(tr[data-total="grand"] > *) {
+  background-color: var(--lg-grand-bg, #234d6e);
+  color: var(--lg-grand-color, white);
+}
+
+/* Focus and range borders are painted without changing cell size. */
+.litegrid :where(td, th):focus-within {
+  position: relative;
+  z-index: 2;
+  outline: 2px solid var(--lg-selection-color, #1260ed);
+  outline-offset: -2px;
+}
+.litegrid :where([data-range]) {
+  --lg-fill: linear-gradient(var(--lg-selection-bg, #287aff30), var(--lg-selection-bg, #287aff30));
+  background-image: var(--lg-fill);
+  box-shadow: inset var(--lg-left, 0) var(--lg-top, 0) var(--lg-selection-color, #1260ed),
+    inset var(--lg-right, 0) var(--lg-bottom, 0) var(--lg-selection-color, #1260ed);
+}
+.litegrid [data-range~="left"] { --lg-left: 2px }
+.litegrid [data-range~="right"] { --lg-right: -2px }
+.litegrid [data-range~="top"] { --lg-top: 2px }
+.litegrid [data-range~="bottom"] { --lg-bottom: -2px }
+.litegrid [data-range]:focus-within { background-image: none; outline: none }
+.litegrid :where([data-range~="bottom"][data-range~="right"]:not(:focus-within)) {
+  background-image: radial-gradient(circle at right 4px bottom 4px, var(--lg-selection-color, #1260ed) 3px, white 3px 4px, transparent 4px), var(--lg-fill);
+}
+.litegrid :where(td, th):not([data-range]):has(input[data-row]:focus:not([data-editing]))::after {
+  content: '';
+  position: absolute;
+  z-index: 3;
+  right: -5px;
+  bottom: -5px;
+  width: 8px;
+  height: 8px;
+  border: 1px solid white;
+  border-radius: 50%;
+  background: var(--lg-selection-color, #1260ed);
+  pointer-events: none;
+}
+
+/* Header filters */
+.litegrid :where(th:has([data-filter-col])) { position: relative }
+.litegrid :where(th:has([data-filter-col])) input[data-row] { padding-inline: min(18%, 24px) }
+.litegrid :where([data-filter-col]) {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  color: inherit;
+  background: transparent;
+  cursor: pointer;
+}
+.litegrid :where([data-filter-col]:is(:hover, :focus-visible, [aria-expanded="true"], [aria-pressed="true"])) {
+  background: var(--lg-filter-active-bg, #d6e5f4);
+  color: var(--lg-filter-active-color, #2e608b);
+}
+
+/* Overlays mount in document.body, outside the scrolling table. */
+.litegrid-filter, .litegrid-menu {
+  box-sizing: border-box;
+  max-width: calc(100vw - 16px);
+  overflow: auto;
+  margin: 0;
+  font-family: var(--lg-popup-font, system-ui, sans-serif);
+  line-height: 1.5;
+}
+.litegrid-filter {
+  z-index: var(--lg-filter-z-index, 1000);
+  width: var(--lg-filter-width, 296px);
+  padding: var(--lg-filter-padding, 14px);
+  border: 1px solid var(--lg-filter-border, #c8d1cc);
+  border-radius: var(--lg-filter-radius, 5px);
+  box-shadow: var(--lg-filter-shadow, 0 4px 16px #142a2233);
+  background: var(--lg-filter-bg, white);
+  color: var(--lg-filter-color, #242924);
+  font-size: var(--lg-filter-font-size, 14px);
+}
+.litegrid-filter :where(section) { display: flex; align-items: center; justify-content: space-between }
+.litegrid-filter input[type=search] {
+  box-sizing: border-box;
+  width: 100%;
+  margin: 12px 0;
+  padding: 6px;
+  border: 1px solid var(--lg-filter-border, #789487);
+  background: inherit;
+  color: inherit;
+  font: inherit;
+}
+.litegrid-filter :where(input[type=checkbox]) { accent-color: var(--lg-accent, #245740); margin-right: 8px }
+.litegrid-filter :where(label) { display: block; padding: 4px; cursor: pointer; overflow-wrap: anywhere }
+.litegrid-filter :where(label:hover) { background: var(--lg-filter-hover-bg, #edf4ef) }
+.litegrid-filter :where(div) { max-height: min(220px, 32vh); overflow: auto; border-block: 1px solid var(--lg-filter-border, #d6e2db); margin: 8px 0 16px }
+.litegrid-filter :where(footer) { display: flex; gap: 6px; flex-wrap: wrap }
+.litegrid-filter :where(button) {
+  font: inherit;
+  padding: 5px 12px;
+  border: 1px solid var(--lg-filter-border, #789487);
+  border-radius: 5px;
+  cursor: pointer;
+  background: transparent;
+  color: inherit;
+}
+.litegrid-filter :where(button:first-child) { margin-right: auto }
+.litegrid-filter :where(button:last-child) { background: var(--lg-accent, #245740); color: var(--lg-accent-color, white) }
+.litegrid-filter :where(button:disabled) { opacity: .45; cursor: default }
+
+.litegrid-menu {
+  z-index: var(--lg-menu-z-index, 1100);
+  width: var(--lg-menu-width, 260px);
+  max-height: var(--lg-menu-max-height, 95vh);
+  padding: var(--lg-menu-padding, 5px 0);
+  border: 1px solid var(--lg-menu-border, #d6ddd9);
+  border-radius: var(--lg-menu-radius, 7px);
+  box-shadow: var(--lg-menu-shadow, 0 5px 20px #172c2633);
+  background: var(--lg-menu-bg, white);
+  color: var(--lg-menu-color, #242924);
+  font-size: var(--lg-menu-font-size, 14px);
+}
+.litegrid-menu-item {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+  padding: var(--lg-menu-item-padding, 7px 16px);
+  text-indent: calc(var(--lg-depth, 0) * var(--lg-menu-indent, 16px));
+}
+.litegrid-menu-item:where(:enabled:hover, :focus-visible, [data-active]) {
+  background: var(--lg-menu-hover-bg, #e9efec);
+  color: var(--lg-menu-hover-color, inherit);
+}
+.litegrid-menu-item:where(:disabled) {
+  color: var(--lg-menu-disabled-color, #929995);
+  cursor: default;
+}
+.litegrid-menu-shortcut, .litegrid-menu-arrow {
+  flex: none;
+  text-indent: 0;
+  color: var(--lg-menu-shortcut-color, #66736c);
+  font-size: var(--lg-menu-shortcut-size, 13px);
+}
+.litegrid-menu-item:disabled :where(span) { color: inherit }
+.litegrid-menu-divider {
+  height: 0;
+  border: 0;
+  border-top: 1px solid var(--lg-menu-divider, var(--lg-menu-border, #d6ddd9));
+  margin: 5px 0;
+}

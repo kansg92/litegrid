@@ -1,0 +1,45 @@
+{
+  "name": "litegrid-core",
+  "version": "0.2.0",
+  "description": "A TypeScript data grid with virtual scrolling, grouped rows, spreadsheet selection and editing.",
+  "author": "kansg92",
+  "license": "MIT",
+  "keywords": ["data-grid", "typescript", "spreadsheet", "virtual-scroll"],
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./style.css": "./style.css"
+  },
+  "files": [
+    "dist/index.js",
+    "dist/*.d.ts",
+    "style.css",
+    "context-menu.md",
+    "THIRD-PARTY-NOTICES.txt"
+  ],
+  "scripts": {
+    "demo": "npm run build && node demo/serve.js",
+    "build:demo": "npm run build && node demo/build.js",
+    "dev": "npm run bundle -- --watch",
+    "check": "tsc --noEmit",
+    "bundle": "esbuild src/index.ts --bundle --format=esm --target=es2020 --outfile=dist/index.js",
+    "build": "tsc --emitDeclarationOnly && npm run bundle",
+    "prepack": "npm run build",
+    "pretest": "npm run build",
+    "test": "node --test"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "fflate": "^0.8.4",
+    "typescript": "~5.9.3"
+  }
+}

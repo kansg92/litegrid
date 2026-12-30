@@ -1,0 +1,607 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LiteGrid · 셀 편집 테스트</title>
+<link rel="stylesheet" href="/style.css">
+<style>
+* { box-sizing: border-box }
+body { margin: 0; background: #f4f6f3; color: #162d26; font: 16px/1.6 system-ui,sans-serif }
+main { max-width: 1440px; margin: 4vh auto; padding: 24px }
+.table-wrap { overflow-x: auto; padding: 0 34px 34px 0 }
+.table-wrap:has(table[data-virtual]) { max-height: min(65vh, 640px) }
+.separate-badge { flex:none; margin-right:6px; padding:1px 5px; border-radius:4px; background:#e1ebfe; color:#234b92; font-size:12px; font-weight:650 }
+.large-amount { color:#11663e; font-weight:700 }
+.sheet { position: relative; width: max-content }
+.edge { position: absolute; padding: 0; opacity: 0; border: 0; background: #e3ece6; color: #155b40; font-size: 23px }
+.edge:hover, .edge:focus-visible, .edge.visible { opacity: 1 }
+.edge span { position: absolute; transform: translate(-50%, -50%); pointer-events: none }
+#add-column { left: 100%; top: 0; width: 32px; height: 100% }
+#add-row { top: 100%; left: 0; width: 100%; height: 32px }
+#add-column span { left: 50%; top: clamp(16px, var(--pos, 50%), 100% - 16px) }
+#add-row span { top: 50%; left: clamp(16px, var(--pos, 50%), 100% - 16px) }
+@media (hover: none) { .edge { opacity: 1 } }
+h1 { font-size: clamp(30px,5vw,48px); letter-spacing: -.05em; margin: 0 }
+p { color: #465951 }
+table.litegrid { width: 100%; min-width: 960px }
+main :where(button:not(table button, .edge)) { font: inherit; padding: 5px 12px; border: 1px solid #789487; border-radius: 5px; cursor: pointer; background: white }
+main :where(button:not(table button, .edge))[aria-pressed="true"] { background: #245740; color: white }
+textarea { display: block; width: 100%; padding: 12px; border: 1px solid #789487; font: 14px/1.5 monospace }
+summary { cursor: pointer; font-weight: bold }
+#result { color: #245740; font-size: 14px }
+#result.error { color: #a22823 }
+select { font: inherit; border: 1px solid #789487; border-radius: 5px; padding: 5px 10px }
+/* 셀에 직접 지정된 배경색보다 우선할 때만 !important를 사용합니다. */
+tr.separate-row > td { background-color: #f1f6ff !important }
+tr.trade-heading > td { border-left: 4px solid #388463 }
+tr.trade-subtotal > * { border-top: 2px solid #9dbfaf }
+tr.estimate-total > * { border-top: 3px double #c6ddf0 }
+</style>
+<main>
+<h1>공사 내역관리</h1>
+<nav aria-label="편집 모드">
+  <button type="button" data-mode="grid">Grid · 내역관리</button>
+  <button type="button" data-mode="spreadsheet">Spreadsheet · 셀 편집</button>
+</nav>
+<p id="mode-info"></p>
+<p>Ctrl+A로 현재 표시된 표 전체를 선택합니다. 셀 편집 중에는 해당 셀의 텍스트만 선택합니다.</p>
+<p>Ctrl+Z로 실행 취소, Ctrl+Y로 다시 실행합니다. 범위 붙여넣기는 한 번에 되돌릴 수 있습니다.</p>
+<p>범위를 선택해 Ctrl+C로 복사하거나 Ctrl+X로 잘라낸 뒤, 붙여넣을 첫 셀에서 Ctrl+V를 누르세요. 편집 중에는 입력한 텍스트가 대상입니다.</p>
+<p>드래그하거나 Shift를 누른 채 클릭 또는 방향키로 범위를 선택하세요. Esc를 누르면 시작 셀만 선택합니다.</p>
+<p>셀을 선택하고 Enter를 누르거나 더블클릭하면 기존 값 끝에서 편집합니다. 바로 입력하면 덮어씁니다. 편집 중 Enter는 값을 확정하고 아래로 이동합니다. Tab은 오른쪽 이동, Esc는 수정 취소입니다.</p>
+<details>
+<summary>표 옵션 JSON</summary>
+<p data-grid-only>headerGroups는 0부터 세는 시작 열(start)과 하위 제목(titles)으로 지정합니다. 빈 배열 []로 바꾸면 1단 제목으로 돌아갑니다.</p>
+<p data-grid-only>groupBy에 ["tradeCode"]를 입력하면 공종별로 묶습니다. ["tradeCode", 13]은 공종 → 시공 부위 순입니다. 빈 배열 []로 해제합니다.</p>
+<p>columnAlignments는 A열부터 본문 정렬을 지정합니다. 예시 ["left", "center", "right"] · 생략한 열은 왼쪽 정렬입니다.</p>
+<p>배경색은 #RRGGBB 형식입니다. cellBackgrounds에 {"B2": "#FFF2B2"}처럼 입력하면 해당 셀만 바뀝니다. 제목과 번호 배경색을 null로 설정하면 전체 기본색을 따릅니다.</p>
+<p>기본 너비 120px, 높이 32px입니다. columnWidths는 A열부터 배열로, rowHeights는 첫 행을 0으로 지정합니다. 예시 {"0": 40, "3": 60}</p>
+<textarea aria-label="표 옵션 JSON" spellcheck="false" rows="13"></textarea>
+<output id="result" aria-live="polite"></output>
+</details>
+<p role="status">확정한 변경 사항이 없습니다.</p>
+<p data-grid-only>열 너비
+<button type="button" data-layout="fixed">고정</button>
+<button type="button" data-layout="flex">여유 공간 채우기</button>
+<select id="width-field" aria-label="너비를 초기화할 열"></select>
+<button type="button" id="reset-width">선택 열 초기화</button>
+<button type="button" id="reset-widths">전체 너비 초기화</button><br>
+<small>상세 금액을 숨기면 남는 공간을 품목과 시공 부위가 1:2로 나눠 씁니다. 직접 조절한 열은 초기화할 때까지 너비가 유지됩니다.</small></p>
+<p>왼쪽 열 고정
+<button type="button" data-freeze="0">해제</button>
+<button type="button" data-freeze="1">1열 고정</button>
+<button type="button" data-freeze="3">3열 고정</button>
+<small>가로로 스크롤해 보세요. JSON의 frozenColumns로 개수를 지정할 수 있습니다.</small></p>
+<p><button type="button" data-option="showRowNumbers">행 번호</button>
+<button type="button" data-option="showColumnLetters">열 문자</button>
+<button type="button" data-option="resizeColumns">열 너비 조정</button>
+<button type="button" data-option="resizeRows">행 높이 조정</button>
+<button type="button" data-option="addRows">행 추가 허용</button>
+<button type="button" data-option="addColumns">열 추가 허용</button>
+<button type="button" data-option="historyColumns">열 너비 기록</button>
+<button type="button" data-option="historyRows">행 높이 기록</button>
+<button type="button" data-option="headerRows">제목 행</button>
+<button type="button" data-option="headerEditable">제목 편집</button>
+<button type="button" data-option="contextMenu">우클릭 메뉴</button>
+<button type="button" data-option="headerFilter">제목 필터</button></p>
+<p>열 문자나 제목의 오른쪽 경계를 드래그하면 너비가 바뀌고, 더블클릭하면 가장 긴 내용에 맞춰집니다. 행 높이는 첫 칸 아래쪽 경계에서 조정하세요.</p>
+<p data-grid-only>수량과 재료비·노무비·경비 단가를 입력하면 금액이 원 단위로 계산됩니다. 소계와 전체 합계에는 필터를 통과한 내역이 포함됩니다.</p>
+<p data-grid-only>셀 표시 예시 · 분리 발주 품목에는 ‘분리’ 배지가 붙고, 1천만 원 이상인 합계는 녹색으로 표시됩니다.</p>
+<p style="position:sticky;top:0;z-index:5;background:#f4f6f3;padding:8px 0">
+  <label data-grid-only>그룹 기준 <select id="group-by"></select></label>
+  <button type="button" data-grid-only id="expand-all">전체 펼치기</button>
+  <button type="button" data-grid-only id="collapse-all">전체 접기</button>
+  <span data-grid-only>열 표시
+    <button type="button" data-fields="spec">규격</button>
+    <button type="button" data-fields="material materialAmount labor laborAmount expense expenseAmount price">상세 금액</button>
+  </span>
+  <button type="button" data-option="showGroupSubtotal">그룹별 소계</button>
+  <button type="button" data-option="groupDelete">그룹 삭제 허용</button>
+  <button type="button" data-option="showGroupDeleteButton">삭제 버튼 표시</button>
+  <button type="button" data-option="groupEditable">그룹명 편집</button>
+  <button type="button" data-option="showGroupDetails">그룹 기준·건수 표시</button>
+  <button type="button" data-option="showGrandTotal">전체 합계</button>
+  <button type="button" data-merge="merge">셀 병합</button>
+  <button type="button" data-merge="unmerge">병합 해제</button>
+  표시된 행 내보내기
+  <button type="button" data-export="csv">CSV</button>
+  <button type="button" data-export="json">JSON</button>
+  <button type="button" data-export="excel">Excel (.xlsx)</button>
+  <output id="merge-status" aria-live="polite"></output>
+</p>
+<p data-grid-only>대용량 테스트
+  <button type="button" data-volume="0">기본 내역</button>
+  <button type="button" data-volume="10000">1만 행</button>
+  <button type="button" data-volume="50000">5만 행</button>
+  <output id="volume-info"></output><br>
+  <small>500행부터 자동으로 가상 스크롤을 사용합니다. 테스트 내역은 기본 내역과 별도로 관리합니다.</small>
+</p>
+<details><summary>이벤트 기록 (최근 20개)</summary>
+<pre id="event-log" style="max-height:180px;overflow:auto"></pre></details>
+<div class="table-wrap"><div class="sheet">
+<table class="litegrid" aria-label="공종별 공사 내역서"><thead><tr></tr></thead><tbody></tbody></table>
+<button id="add-column" class="edge" aria-label="마지막에 열 추가"><span>+</span></button>
+<button id="add-row" class="edge" aria-label="마지막에 행 추가"><span>+</span></button>
+</div></div>
+</main>
+<script type="module">
+import { createGrid } from '/dist/index.js';
+const columns = ['내역 코드', '품목', '규격', '단위', '수량', '재료비단가', '재료비합계',
+  '노무비단가', '노무비합계', '경비단가', '경비합계', '단가합계', '합계', '시공 부위'];
+const trades = {
+  '0100': '가설공사',
+  '0200': '토공사',
+  '0300': '철근콘크리트공사',
+  '0400': '방수공사',
+  '0500': '마감공사'
+};
+// 테스트용 가상 내역입니다. 각 항목의 공종 코드는 화면 열과 분리합니다.
+const items = [
+  ['0100', '가설 울타리 설치', 'H=2.4m', 'm', 120, 27000, 16000, 5000, '현장 외곽'],
+  ['0100', '가설 사무실 임대', '3m × 6m', '개월', 6, 250000, 30000, 70000, '현장 입구'],
+  ['0100', '시스템 비계 설치', '높이 10m 이하', '㎡', 840, 7000, 8500, 1000, '외벽'],
+  ['0100', '보양 시트 설치', 'PE 시트', '㎡', 420, 1600, 1000, 100, '실내 바닥'],
+  ['0200', '터파기', '보통토 · 기계', '㎥', 1250, 0, 1300, 5500, '기초'],
+  ['0200', '잔토 반출', '운반 거리 10km', '㎥', 910, 0, 2000, 12500, '기초'],
+  ['0200', '되메우기 및 다짐', '현장 발생토', '㎥', 340, 0, 3200, 6000, '기초'],
+  ['0200', '쇄석 다짐', '두께 150mm', '㎡', 480, 6700, 1800, 3000, '기초'],
+  ['0300', '버림 콘크리트', '25-18-80', '㎥', 24, 81000, 11000, 6000, '기초'],
+  ['0300', '철근 가공 및 조립', 'SD400 · D13', 't', 18.5, 910000, 320000, 50000, '지상 골조'],
+  ['0300', '거푸집 설치 및 해체', '유로폼', '㎡', 1620, 14500, 21500, 2500, '지상 골조'],
+  ['0300', '구조체 콘크리트', '25-27-150', '㎥', 365, 97000, 15000, 7000, '지상 골조'],
+  ['0400', '우레탄 도막방수', '노출형 3mm', '㎡', 310, 18900, 12600, 1000, '옥상'],
+  ['0400', '시트 방수', '개량 아스팔트', '㎡', 185, 14200, 12000, 1600, '지하 외벽'],
+  ['0400', '시멘트 액체방수', '바닥 및 벽체', '㎡', 96.5, 7300, 8800, 700, '화장실'],
+  ['0400', '실링재 충전', '15 × 10mm', 'm', 145, 2900, 2300, 200, '창호 주변'],
+  ['0500', '벽체 도장', '수성 페인트 2회', '㎡', 980, 3600, 5000, 300, '사무실'],
+  ['0500', '바닥 타일 붙임', '600 × 600mm', '㎡', 240, 30000, 21000, 2000, '로비'],
+  ['0500', '천장 흡음재 설치', '600 × 600mm', '㎡', 620, 17400, 11500, 900, '사무실'],
+  ['0500', '걸레받이 설치', 'PVC · H=100mm', 'm', 375, 3500, 3400, 300, '사무실']
+];
+const numberFormat = new Intl.NumberFormat('ko-KR');
+const won = value => numberFormat.format(Math.round(value));
+const records = items.map(([tradeCode, name, spec, unit, quantity, material, labor, expense, location], i) => ({
+  code: 'BOQ-' + String(i + 1).padStart(3, '0'), tradeCode, name, spec, unit, quantity,
+  material, labor, expense, location, is_separate: i % 5 === 1
+}));
+const amount = (row, field) => Math.round((row.quantity ?? 0) * (row[field] ?? 0));
+const fields = [
+  { field: 'code', editable: false },
+  { field: 'name', flex: 1, minWidth: 100, maxWidth: 420, formatter(cell) {
+    const text = String(cell.getValue() ?? '');
+    if (!cell.getRow().getData().is_separate) return text;
+    const result = document.createDocumentFragment();
+    const badge = document.createElement('span');
+    badge.className = 'separate-badge';
+    badge.textContent = '분리';
+    result.append(badge, text);
+    return result;
+  } },
+  { field: 'spec' },
+  { field: 'unit' }, { field: 'quantity', type: 'number' },
+  ...['material', 'labor', 'expense'].flatMap(field => [
+    { field, type: 'number', format: won },
+    { field: field + 'Amount', type: 'number', format: won, calculate: row => amount(row, field) }
+  ]),
+  { field: 'price', type: 'number', format: won,
+    calculate: row => (row.material ?? 0) + (row.labor ?? 0) + (row.expense ?? 0) },
+  { field: 'total', type: 'number', format: won,
+    formatter: cell => cell.value >= 10000000
+      ? '<strong class="large-amount">' + won(cell.value) + '</strong>' : won(cell.value),
+    calculate: row => row.materialAmount + row.laborAmount + row.expenseAmount },
+  { field: 'location', flex: 2, minWidth: 90 }
+].map((field, i) => ({ ...field, title: columns[i] }));
+const groupFields = { tradeCode: { label: '공종', labels: trades, values: [] } };
+const rowClasses = {
+  rowClass: row => row.is_separate ? 'separate-row' : '',
+  groupHeaderClass: group => group.path.length === 1 ? 'trade-heading' : '',
+  groupSubtotalClass: 'trade-subtotal',
+  grandTotalClass: 'estimate-total'
+};
+const defaults = {
+  layout: 'fixed',
+  frozenColumns: 0,
+  mode: 'grid',
+  clipboard: {
+    copy: true, cut: true, paste: true, includeHeaders: false, includeCalculated: true,
+    includeGroupHeaders: false, includeSubtotals: false, includeGrandTotal: false,
+    preserveMerges: false, autoExpandRows: true
+  },
+  headerRows: 1,
+  headerGroups: [
+    { title: '재료비', start: 5, titles: ['단가', '합계'] },
+    { title: '노무비', start: 7, titles: ['단가', '합계'] },
+    { title: '경비', start: 9, titles: ['단가', '합계'] },
+    { title: '합계', start: 11, titles: ['단가', '합계'] }
+  ],
+  headerEditable: false,
+  headerFilter: true,
+  groupBy: ['tradeCode'],
+  groupStartOpen: true,
+  groupSummary: { "6": "sum", "8": "sum", "10": "sum", "12": "sum" },
+  showGroupSubtotal: true,
+  groupDelete: true,
+  showGroupDeleteButton: false,
+  groupEditable: true,
+  showGroupDetails: false,
+  showGrandTotal: true,
+  contextMenu: true,
+  merges: [],
+  backgroundColor: '#ffffff',
+  headerBackgroundColor: '#e7e7e7',
+  indexBackgroundColor: '#f0f4f1',
+  cellBackgrounds: {},
+  showRowNumbers: false,
+  showColumnLetters: false,
+  resizeColumns: true,
+  resizeRows: true,
+  addRows: true,
+  addColumns: false,
+  historyColumns: true,
+  historyRows: true,
+  defaultColumnWidth: 120,
+  defaultRowHeight: 32,
+  headerRowHeight: 34,
+  columnWidths: [120, 184, 160, 80, 90, 132, 140, 132, 140, 120, 130, 128, 148, 136],
+  columnAlignments: ['center', 'left', 'left', 'center', ...Array(9).fill('right'), 'left'],
+  rowHeights: {}
+};
+function formatOptions() {
+  return JSON.stringify(options, null, 2).replace(/\[[\d,\s]+\]/g, array => '[' + JSON.parse(array).join(', ') + ']');
+}
+const sheetTitles = [columns.slice(), columns.map(() => '')];
+const titleMerges = [];
+for (let col = 0; col < columns.length;) {
+  const group = defaults.headerGroups.find(item => item.start === col);
+  const colspan = group?.titles.length ?? 1;
+  if (group) {
+    sheetTitles[0].fill('', col, col + colspan);
+    sheetTitles[0][col] = group.title;
+    sheetTitles[1].splice(col, colspan, ...group.titles);
+  }
+  titleMerges.push({ row: 0, col, rowspan: group ? 1 : 2, colspan });
+  col += colspan;
+}
+const sheetDefaults = {
+  ...structuredClone(defaults), mode: 'spreadsheet', headerRows: 2, headerEditable: true,
+  headerGroups: [], merges: titleMerges,
+  showRowNumbers: true, showColumnLetters: true, addColumns: true, headerFilter: true, groupBy: [], groupSummary: {},
+  showGrandTotal: false, showGroupSubtotal: false,
+  clipboard: { ...defaults.clipboard, includeHeaders: true, preserveMerges: true }
+};
+const sessions = new Map();
+const samples = new Map([[0, records]]);
+let volume = 0;
+let options = structuredClone(defaults);
+let grid;
+let table = document.querySelector('table');
+function rowCount() {
+  return grid.getData().length + Number(options.mode === 'grid');
+}
+function titles() {
+  return options.mode === 'grid' ? columns : grid.getData()[0];
+}
+function createExample(source) {
+  const settings = options.mode === 'grid' ? { ...options, columns: fields, groupFields, ...rowClasses } : options;
+  const instance = createGrid(table, source, settings, ({ row, col }, value) => {
+  document.querySelector('p[role=status]').textContent =
+    (row + 1) + '행 ' + (col + 1) + '열 변경됨 · ' + (value || '(빈 값)');
+}, (axis, index, pixels) => {
+  if (axis === 'rowHeights') {
+    const base = index < options.headerRows ? options.headerRowHeight ?? options.defaultRowHeight : options.defaultRowHeight;
+    if (pixels === base) delete options.rowHeights[index];
+    else options.rowHeights[index] = pixels;
+  } else if (options.mode !== 'grid') {
+    const widths = options.columnWidths;
+    while (widths.length <= index) widths.push(null);
+    widths[index] = pixels === options.defaultColumnWidth ? null : pixels;
+    while (widths.length && widths.at(-1) === null) widths.pop();
+  }
+  if (!result.classList.contains('error')) editor.value = formatOptions();
+}, merges => {
+  options.merges = merges;
+  if (!result.classList.contains('error')) editor.value = formatOptions();
+}, next => {
+  options = Object.fromEntries(Object.keys(defaults).map(key => [key, next[key]]));
+  if (!result.classList.contains('error')) {
+    editor.value = formatOptions();
+    syncControls();
+  }
+});
+  const log = document.querySelector('#event-log');
+  const names = 'tableBuilt dataLoaded dataChanged cellClick cellDblClick cellEditing cellEdited cellEditCancelled rowClick rowDblClick rowAdded rowUpdated rowDeleted columnResized columnVisibilityChanged groupClick groupRenamed groupDeleted groupVisibilityChanged clipboardCopied clipboardPasted selectionChanged';
+  for (const name of names.split(' ')) {
+    instance.on(name, (first, second) => {
+      const item = first instanceof MouseEvent ? second : first;
+      const info = name === 'cellEdited' ? [item.field, item.oldValue, '→', item.value].join(' ')
+        : item?.field ?? item?.name ?? (item?.index != null ? '행 ' + (item.index + 1) : '');
+      const line = document.createElement('div');
+      line.textContent = settings.mode + ' · ' + name + '  ' + info;
+      log.prepend(line);
+      if (log.childElementCount > 20) log.lastChild.remove();
+    });
+  }
+  return instance;
+}
+grid = createExample(records);
+const spreadsheet = [...sheetTitles, ...records.map(row => fields.map(column => {
+  const value = row[column.field];
+  return column.format ? column.format(value) : String(value);
+}))];
+const editor = document.querySelector('textarea');
+for (const button of document.querySelectorAll('[data-mode]')) {
+  button.onclick = () => {
+    const mode = button.dataset.mode;
+    if (mode === options.mode) return;
+    sessions.set(options.mode, { table, grid, options, draft: editor.value });
+    const saved = sessions.get(mode);
+    const target = saved?.table ?? document.createElement('table');
+    target.classList.add('litegrid');
+    target.setAttribute('aria-label', mode === 'grid' ? '공종별 공사 내역서' : '자유 편집 시트');
+    table.replaceWith(target);
+    table = target;
+    options = saved?.options ?? structuredClone(sheetDefaults);
+    grid = saved?.grid ?? createExample(spreadsheet);
+    editor.value = saved?.draft ?? formatOptions();
+    table.parentElement.parentElement.scrollLeft = 0;
+    document.querySelector('p[role=status]').textContent = '';
+    document.querySelector('#merge-status').textContent = '';
+    syncControls();
+  };
+}
+for (const button of document.querySelectorAll('[data-merge]')) {
+  button.onmousedown = event => event.preventDefault();
+  button.onclick = () => {
+    const status = document.querySelector('#merge-status');
+    try {
+      if (result.classList.contains('error')) throw Error('JSON 오류를 먼저 수정하세요.');
+      grid[button.dataset.merge]();
+      status.textContent = '';
+    } catch (error) {
+      status.textContent = error.message;
+    }
+  };
+}
+for (const button of document.querySelectorAll('[data-export]')) {
+  button.onclick = () => {
+    try {
+      grid.download(button.dataset.export);
+    } catch (error) {
+      document.querySelector('p[role=status]').textContent = error.message;
+    }
+  };
+}
+const result = document.querySelector('#result');
+const buttons = document.querySelectorAll('button[data-option]');
+const groupBy = document.querySelector('#group-by');
+const wrap = document.querySelector('.table-wrap');
+function reportVolume() {
+  if (options.mode !== 'grid') return;
+  const count = table.querySelectorAll('tbody tr[data-grid-row]').length;
+  document.querySelector('#volume-info').textContent =
+    (table.hasAttribute('data-virtual') ? '가상 스크롤' : '일반 표시') +
+    ' · 전체 ' + won(grid.getData().length) + '행 · 렌더링 ' + count + '행';
+}
+wrap.addEventListener('scroll', reportVolume, {passive:true});
+for (const button of document.querySelectorAll('[data-volume]')) {
+  button.onclick = () => {
+    const count = Number(button.dataset.volume);
+    if (count === volume) return;
+    if (!samples.has(count)) {
+      samples.set(count, Array.from({length:count}, (_,i) => {
+        const [tradeCode,name,spec,unit,quantity,material,labor,expense,location] = items[i % items.length];
+        return {code:'T-' + (i+1), tradeCode, name, spec, unit, quantity, material, labor, expense, location, is_separate:i%5===1};
+      }));
+    }
+    grid.setData(samples.get(count));
+    volume = count;
+    syncControls();
+  };
+}
+const widthField = document.querySelector('#width-field');
+fields.forEach(column => widthField.add(new Option(column.title, column.field)));
+widthField.value = 'name';
+document.querySelector('#reset-width').onclick = () => grid.resetColumnWidth(widthField.value);
+document.querySelector('#reset-widths').onclick = () => grid.resetColumnWidths();
+for (const button of document.querySelectorAll('[data-layout]')) {
+  button.onclick = () => {
+    apply({ ...options, layout: button.dataset.layout });
+    editor.value = formatOptions();
+  };
+}
+document.querySelector('#expand-all').onclick = () => grid.expandAll();
+document.querySelector('#collapse-all').onclick = () => grid.collapseAll();
+groupBy.onchange = () => {
+  apply({ ...options, groupBy: JSON.parse(groupBy.value) });
+  editor.value = formatOptions();
+};
+const sheet = document.querySelector('.sheet');
+const addColumn = document.querySelector('#add-column');
+const addRow = document.querySelector('#add-row');
+sheet.onpointermove = event => {
+  if (event.buttons) return;
+  const rect = sheet.getBoundingClientRect();
+  addColumn.classList.toggle('visible', event.clientX >= rect.right - 24);
+  addRow.classList.toggle('visible', event.clientY >= rect.bottom - 24);
+  addColumn.style.setProperty('--pos', (event.clientY - rect.top) + 'px');
+  addRow.style.setProperty('--pos', (event.clientX - rect.left) + 'px');
+};
+sheet.onpointerleave = () => {
+  addColumn.classList.remove('visible');
+  addRow.classList.remove('visible');
+};
+addColumn.onclick = () => {
+  grid.addColumn();
+  syncControls();
+};
+addRow.onclick = () => {
+  grid.addRow();
+  syncControls();
+};
+for (const button of document.querySelectorAll('[data-fields]')) {
+  button.onclick = () => {
+    const names = button.dataset.fields.split(' ');
+    const show = !grid.isColumnVisible(names[0]);
+    grid.blockRedraw();
+    try {
+      for (const name of names) show ? grid.showColumn(name) : grid.hideColumn(name);
+    } finally {
+      grid.restoreRedraw();
+    }
+    syncControls();
+  };
+}
+function syncControls() {
+  reportVolume();
+  for (const button of document.querySelectorAll('[data-volume]')) {
+    button.setAttribute('aria-pressed', String(Number(button.dataset.volume) === volume));
+  }
+  groupBy.disabled = false;
+  groupBy.replaceChildren(new Option('그룹 없음', '[]'));
+  const isGrid = options.mode === 'grid';
+  for (const button of document.querySelectorAll('[data-layout]')) {
+    button.setAttribute('aria-pressed', String(options.layout === button.dataset.layout));
+  }
+  for (const id of ['expand-all', 'collapse-all']) {
+    document.getElementById(id).disabled = !isGrid || !options.groupBy.length;
+  }
+  if (isGrid) for (const button of document.querySelectorAll('[data-fields]')) {
+    button.setAttribute('aria-pressed', String(grid.isColumnVisible(button.dataset.fields.split(' ')[0])));
+  }
+  for (const button of document.querySelectorAll('[data-freeze]')) {
+    button.disabled = Number(button.dataset.freeze) > titles().length;
+    button.setAttribute('aria-pressed', String(Number(button.dataset.freeze) === options.frozenColumns));
+  }
+  const labels = isGrid ? columns : grid.getData()[options.headerRows - 1];
+  document.querySelector('#mode-info').textContent = isGrid
+    ? '데이터 행만 복사합니다. 붙여넣을 때 내역 코드와 계산 열을 건너뛰고 금액을 재계산합니다.'
+    : '첫 두 행은 편집 가능한 제목입니다. 범위를 선택한 뒤 우클릭으로 셀을 병합하거나 해제할 수 있습니다.';
+  for (const button of document.querySelectorAll('[data-mode]')) {
+    button.setAttribute('aria-pressed', String(button.dataset.mode === options.mode));
+  }
+  for (const item of document.querySelectorAll('[data-grid-only]')) item.hidden = !isGrid;
+  for (const button of document.querySelectorAll('[data-merge]')) button.hidden = isGrid;
+  const label = i => typeof i === 'string' ? groupFields[i]?.label ?? i : labels?.[i] || (i + 1) + '열';
+  for (const key of Object.keys(groupFields)) groupBy.add(new Option(label(key), JSON.stringify([key])));
+  titles().forEach((_, i) => groupBy.add(new Option(label(i), JSON.stringify([i]))));
+  const selected = JSON.stringify(options.groupBy);
+  if (options.groupBy.length > 1) groupBy.add(new Option(options.groupBy.map(label).join(' › '), selected));
+  groupBy.value = selected;
+  addColumn.hidden = !options.addColumns;
+  addRow.hidden = !options.addRows;
+  addColumn.disabled = addRow.disabled = false;
+  sheet.onpointerleave();
+  for (const button of buttons) {
+    button.hidden = isGrid ? ['headerRows', 'headerEditable', 'addColumns'].includes(button.dataset.option)
+      : ['showGrandTotal', 'showGroupSubtotal', 'groupDelete', 'showGroupDeleteButton', 'groupEditable', 'showGroupDetails'].includes(button.dataset.option);
+    button.disabled = (!options.headerRows && ['headerEditable', 'headerFilter'].includes(button.dataset.option)) ||
+      (button.dataset.option === 'showGroupDeleteButton' && !options.groupDelete);
+    button.setAttribute('aria-pressed', String(!button.disabled && !!options[button.dataset.option]));
+  }
+  result.className = '';
+  result.textContent = isGrid ? '적용됨 · 내역 ' + grid.getData().length + '건'
+    : '적용됨 · 제목 ' + options.headerRows + '행 · headerRows는 0~' + rowCount() + ' 사이의 정수입니다.';
+}
+function apply(next) {
+  grid.setOptions(next.mode === 'grid' ? { ...next, groupFields, ...rowClasses } : next);
+  options = next;
+  syncControls();
+}
+for (const button of document.querySelectorAll('[data-freeze]')) {
+  button.onclick = () => {
+    apply({ ...options, frozenColumns: Number(button.dataset.freeze) });
+    editor.value = formatOptions();
+  };
+}
+editor.value = formatOptions();
+syncControls();
+editor.oninput = () => {
+  try {
+    const parsed = JSON.parse(editor.value);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw Error('JSON 객체를 입력하세요.');
+    const base = options.mode === 'grid' ? defaults : sheetDefaults;
+    const next = { ...structuredClone(base), ...parsed };
+    if (next.mode !== options.mode) throw Error('상단 모드 버튼으로 전환하세요.');
+    if (next.mode === 'grid' && (next.headerRows !== 1 || next.headerEditable || next.addColumns || next.merges?.length))
+      throw Error('Grid의 제목과 열은 컬럼 정의로 관리합니다.');
+    if (next.mode === 'spreadsheet' && (next.groupBy?.length || next.showGrandTotal || next.showGroupSubtotal))
+      throw Error('그룹과 소계는 Grid에서 설정하세요.');
+    if (!next.clipboard || typeof next.clipboard !== 'object' || Array.isArray(next.clipboard) ||
+        Object.entries(next.clipboard).some(([key, value]) => !Object.hasOwn(base.clipboard, key) || typeof value !== 'boolean'))
+      throw Error('clipboard 설정은 지원되는 항목에 true 또는 false를 입력하세요.');
+    next.clipboard = { ...base.clipboard, ...next.clipboard };
+    for (const key of Object.keys(next)) {
+      if (!Object.hasOwn(defaults, key)) throw Error('지원하지 않는 옵션 · ' + key);
+    }
+    for (const key of Object.keys(defaults)) {
+      if (['mode', 'clipboard', 'groupBy', 'groupSummary', 'headerGroups'].includes(key)) continue;
+      if (key === 'layout') {
+        if (!['fixed', 'flex'].includes(next.layout)) throw Error('layout은 fixed 또는 flex로 지정하세요.');
+      } else if (key === 'frozenColumns') {
+        if (!Number.isInteger(next[key]) || next[key] < 0 || next[key] > titles().length)
+          throw Error('frozenColumns는 0부터 전체 열 수 사이의 정수로 지정하세요.');
+      } else if (key === 'merges') {
+        if (!Array.isArray(next.merges)) throw Error('merges에 배열을 입력하세요.');
+      } else if (key === 'cellBackgrounds') {
+        if (!next[key] || typeof next[key] !== 'object' || Array.isArray(next[key]))
+          throw Error('cellBackgrounds에 셀 주소와 색상을 입력하세요.');
+        for (const [address, color] of Object.entries(next[key])) {
+          if (!/^[A-Z]+[1-9]\d*$/.test(address) || !/^#[0-9a-f]{6}$/i.test(color))
+            throw Error('셀 주소와 색상을 확인하세요. 예시 B2, #FFF2B2');
+        }
+      } else if (key === 'backgroundColor' || key.endsWith('BackgroundColor')) {
+        if (key !== 'backgroundColor' && next[key] === null) continue;
+        if (typeof next[key] !== 'string' || !/^#[0-9a-f]{6}$/i.test(next[key]))
+          throw Error(key + '에 #RRGGBB 형식의 색상을 입력하세요.');
+      } else if (key === 'columnAlignments') {
+        if (!Array.isArray(next[key]) || next[key].length > titles().length ||
+            next[key].some(value => !['left', 'center', 'right'].includes(value)))
+          throw Error('columnAlignments에 열 개수 이내로 left, center, right를 지정하세요.');
+      } else if (key === 'columnWidths') {
+        if (!Array.isArray(next[key]) || next[key].length > titles().length ||
+            next[key].some(value => value !== null && (!Number.isInteger(value) || value < 56)))
+          throw Error('열 너비는 56 이상 정수 또는 null로 지정하세요.');
+      } else if (key === 'rowHeights') {
+        if (!next[key] || typeof next[key] !== 'object') throw Error('행 높이는 객체로 입력하세요.');
+        next.rowHeights = { ...next.rowHeights };
+        for (const [index, height] of Object.entries(next.rowHeights)) {
+          if (!/^(0|[1-9]\d*)$/.test(index) || Number(index) >= rowCount() || !Number.isInteger(height) || height < 28)
+            throw Error('행 인덱스와 높이(28 이상 정수)를 확인하세요.');
+        }
+      } else if (['defaultRowHeight', 'defaultColumnWidth', 'headerRowHeight'].includes(key)) {
+        if (key === 'headerRowHeight' && next[key] === null) continue;
+        const min = key === 'defaultColumnWidth' ? 56 : 28;
+        if (!Number.isInteger(next[key]) || next[key] < min) throw Error(key + ' 최소값은 ' + min + '입니다.');
+      } else if (key === 'headerRows') {
+        if (!Number.isInteger(next.headerRows) || next.headerRows < 0 || next.headerRows > rowCount())
+          throw Error('headerRows에 0~' + rowCount() + ' 사이의 정수를 입력하세요.');
+      } else if (typeof next[key] !== 'boolean') {
+        throw Error(key + '에 true 또는 false를 입력하세요.');
+      }
+    }
+    apply(next);
+  } catch (error) {
+    result.className = 'error';
+    groupBy.disabled = true;
+    result.textContent = '적용 보류 · ' + error.message;
+    addColumn.disabled = addRow.disabled = true;
+    for (const button of buttons) button.disabled = true;
+  }
+};
+let savedHeaderRows = 1;
+for (const button of buttons) {
+  button.onclick = () => {
+    const key = button.dataset.option;
+    if (key === 'headerRows' && options.headerRows) savedHeaderRows = options.headerRows;
+    const value = key === 'headerRows' ? (options.headerRows ? 0 : Math.min(savedHeaderRows, rowCount())) : !options[key];
+    try {
+      apply({ ...options, [key]: value });
+      editor.value = formatOptions();
+    } catch (error) {
+      result.className = 'error';
+      result.textContent = '적용 보류 · ' + error.message;
+    }
+  };
+}
+</script>
+</html>
